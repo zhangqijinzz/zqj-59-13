@@ -7,7 +7,7 @@ import ChoiceButtons from "@/components/safety/ChoiceButtons";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { STORIES, getStoryById, getStoryNode } from "@/data/mockStories";
 import { useUserStore } from "@/stores/useUserStore";
-import { useSafetyStore } from "@/stores/useSafetyStore";
+import { useSafetyStore, isStoryInProgress } from "@/stores/useSafetyStore";
 
 export default function Safety() {
   const navigate = useNavigate();
@@ -61,7 +61,7 @@ export default function Safety() {
   };
 
   const handleExitClick = () => {
-    if (isInStory && currentNodeId && currentNodeId !== "start" && !currentNode?.isEnding) {
+    if (isStoryInProgress()) {
       setShowExitConfirm(true);
     } else {
       exitStory();

@@ -208,5 +208,17 @@ export function getCurrentNode(): StoryNode | null {
 
 export function isStoryInProgress(): boolean {
   const state = useSafetyStore.getState();
-  return state.isInStory && state.currentNodeId !== "start" ? true : state.isInStory;
+  if (!state.isInStory || !state.currentStoryId || !state.currentNodeId) {
+    return false;
+  }
+  if (state.currentNodeId === "start") {
+    return false;
+  }
+  const story = getStoryById(state.currentStoryId);
+  if (!story) return false;
+  const node = getStoryNode(story, state.currentNodeId);
+  if (node?.isEnding) {
+    return false;
+  }
+  return true;
 }
