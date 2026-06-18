@@ -1,19 +1,32 @@
 import { useRef, useState, useEffect } from "react";
-import { Send, Eraser, Palette, Trash2 } from "lucide-react";
+import { Send, Palette, Trash2 } from "lucide-react";
 
 interface DrawingCanvasProps {
   onSend: (drawingData: string) => void;
   disabled?: boolean;
+  savedDataUrl: string | null;
+  savedColor: string;
+  onDataChange: (dataUrl: string | null) => void;
+  onColorChange: (color: string) => void;
 }
 
 const COLORS = ["#333333", "#FF6B6B", "#FFD93D", "#6BCB77", "#4D96FF", "#9B59B6"];
+const CANVAS_WIDTH = 320;
+const CANVAS_HEIGHT = 240;
 
-export default function DrawingCanvas({ onSend, disabled }: DrawingCanvasProps) {
+export default function DrawingCanvas({
+  onSend,
+  disabled,
+  savedDataUrl,
+  savedColor,
+  onDataChange,
+  onColorChange,
+}: DrawingCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
-  const [color, setColor] = useState("#333333");
   const [hasDrawing, setHasDrawing] = useState(false);
   const lastPosRef = useRef<{ x: number; y: number } | null>(null);
+  const isInitialized = useRef(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -22,22 +35,42 @@ export default function DrawingCanvas({ onSend, disabled }: DrawingCanvasProps) 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.strokeStyle = color;
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-  }, []);
+    ctx.strokeStyle = savedColor;
+  }, [savedColor]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    ctx.strokeStyle = color;
-  }, [color]);
+    ctx.strokeStyle = savedColor;
+  }, [savedColor]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    if (savedDataUrl && !isInitialized.current) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setHasDrawing(true);
+      };
+      img.src = savedDataUrl;
+      isInitialized.current = true;
+    } else if (!savedDataUrl && !isInitialized.current) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      isInitialized.current = true;
+    }
+  }, [savedDataUrl]);
 
   const getPosition = (e: React.MouseEvent | React.TouchEvent) => {
     const canvas = canvasRef.current;
@@ -57,6 +90,13 @@ export default function DrawingCanvas({ onSend, disabled }: DrawingCanvasProps) 
       x: (e.clientX - rect.left) * scaleX,
       y: (e.clientY - rect.top) * scaleY,
     };
+  };
+
+  const updateDataUrl = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dataUrl = canvas.toDataURL("image/png");
+    onDataChange(dataUrl);
   };
 
   const startDrawing = (e: React.MouseEvent | React.TouchEvent) => {
@@ -83,10 +123,15 @@ export default function DrawingCanvas({ onSend, disabled }: DrawingCanvasProps) 
     }
 
     lastPosRef.current = pos;
-    setHasDrawing(true);
+    if (!hasDrawing) {
+      setHasDrawing(true);
+    }
   };
 
   const stopDrawing = () => {
+    if (isDrawing && hasDrawing) {
+      updateDataUrl();
+    }
     setIsDrawing(false);
     lastPosRef.current = null;
   };
@@ -99,6 +144,7 @@ export default function DrawingCanvas({ onSend, disabled }: DrawingCanvasProps) 
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     setHasDrawing(false);
+    onDataChange(null);
   };
 
   const handleSend = () => {
@@ -115,8 +161,8 @@ export default function DrawingCanvas({ onSend, disabled }: DrawingCanvasProps) 
       <div className="relative bg-white rounded-2xl shadow-soft p-2">
         <canvas
           ref={canvasRef}
-          width={320}
-          height={240}
+          width={CANVAS_WIDTH}
+          height={CANVAS_HEIGHT}
           className="rounded-xl cursor-crosshair touch-none border-2 border-dashed border-gray-200"
           onMouseDown={startDrawing}
           onMouseMove={draw}
@@ -134,9 +180,9 @@ export default function DrawingCanvas({ onSend, disabled }: DrawingCanvasProps) 
           {COLORS.map((c) => (
             <button
               key={c}
-              onClick={() => setColor(c)}
+              onClick={() => onColorChange(c)}
               className={`w-6 h-6 rounded-full transition-transform ${
-                color === c ? "scale-125 ring-2 ring-offset-2 ring-gray-300" : ""
+                savedColor === c ? "scale-125 ring-2 ring-offset-2 ring-gray-300" : ""
               }`}
               style={{ backgroundColor: c }}
             />

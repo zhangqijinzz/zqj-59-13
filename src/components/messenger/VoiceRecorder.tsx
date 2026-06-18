@@ -1,42 +1,57 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Mic, Square, Send } from "lucide-react";
+import { VoiceDraft } from "@/stores/useMessengerStore";
 
 interface VoiceRecorderProps {
   onSend: (voiceData: string) => void;
   disabled?: boolean;
+  draft: VoiceDraft | null;
+  onDraftChange: (draft: VoiceDraft | null) => void;
 }
 
-export default function VoiceRecorder({ onSend, disabled }: VoiceRecorderProps) {
+export default function VoiceRecorder({ onSend, disabled, draft, onDraftChange }: VoiceRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
-  const [recorded, setRecorded] = useState(false);
-  const [duration, setDuration] = useState(0);
   const timerRef = useRef<number | null>(null);
+
+  const recorded = draft?.recorded ?? false;
+  const duration = draft?.duration ?? 0;
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+      }
+    };
+  }, []);
 
   const startRecording = () => {
     if (disabled) return;
     setIsRecording(true);
-    setRecorded(false);
-    setDuration(0);
+    onDraftChange({ recorded: false, duration: 0 });
 
+    let currentDuration = 0;
     timerRef.current = window.setInterval(() => {
-      setDuration((d) => d + 1);
+      currentDuration += 1;
+      onDraftChange({ recorded: false, duration: currentDuration });
     }, 1000);
   };
 
   const stopRecording = () => {
     setIsRecording(false);
-    setRecorded(true);
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
+    }
+    if (duration > 0) {
+      onDraftChange({ recorded: true, duration });
+    } else {
+      onDraftChange(null);
     }
   };
 
   const handleSend = () => {
     if (!recorded) return;
     onSend(`语音消息 (${formatDuration(duration)})`);
-    setRecorded(false);
-    setDuration(0);
   };
 
   const formatDuration = (seconds: number) => {

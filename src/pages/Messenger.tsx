@@ -1,21 +1,31 @@
-import { useState } from "react";
 import { Mic, Palette, ArrowLeft, History } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import VoiceRecorder from "@/components/messenger/VoiceRecorder";
 import DrawingCanvas from "@/components/messenger/DrawingCanvas";
 import FlyingBird from "@/components/messenger/FlyingBird";
 import ReplyCard from "@/components/messenger/ReplyCard";
-import { useMessengerStore } from "@/stores/useMessengerStore";
+import { useMessengerStore, MessengerTab } from "@/stores/useMessengerStore";
 import { useUserStore } from "@/stores/useUserStore";
 import { formatTime } from "@/utils/storage";
 
-type TabType = "voice" | "drawing" | "history";
-
 export default function Messenger() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<TabType>("voice");
-  const { messages, isSending, isReceiving, currentReply, sendMessage, clearCurrentReply } =
-    useMessengerStore();
+  const {
+    messages,
+    isSending,
+    isReceiving,
+    currentReply,
+    activeTab,
+    voiceDraft,
+    drawingDataUrl,
+    drawingColor,
+    setActiveTab,
+    setVoiceDraft,
+    setDrawingDataUrl,
+    setDrawingColor,
+    sendMessage,
+    clearCurrentReply,
+  } = useMessengerStore();
   const { addCoins } = useUserStore();
 
   const handleVoiceSend = (voiceData: string) => {
@@ -28,6 +38,10 @@ export default function Messenger() {
     addCoins(5);
   };
 
+  const handleTabChange = (tab: MessengerTab) => {
+    setActiveTab(tab);
+  };
+
   const tabs = [
     { key: "voice" as const, label: "说句话", icon: Mic },
     { key: "drawing" as const, label: "画张画", icon: Palette },
@@ -38,11 +52,9 @@ export default function Messenger() {
 
   return (
     <div className="container mx-auto px-4 py-6 sm:py-8 max-w-2xl">
-      {/* 飞行动画 */}
       <FlyingBird isFlying={isSending} direction="to" />
       <FlyingBird isFlying={isReceiving} direction="from" />
 
-      {/* 头部 */}
       <div className="flex items-center gap-3 mb-6">
         <button
           onClick={() => navigate("/")}
@@ -56,7 +68,6 @@ export default function Messenger() {
         </div>
       </div>
 
-      {/* 回信弹窗 */}
       {currentReply && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="w-full max-w-md animate-grow">
@@ -71,7 +82,6 @@ export default function Messenger() {
         </div>
       )}
 
-      {/* Tab 切换 */}
       <div className="flex bg-white rounded-2xl p-1 shadow-soft mb-6">
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -79,7 +89,7 @@ export default function Messenger() {
           return (
             <button
               key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => handleTabChange(tab.key)}
               className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-medium transition-all ${
                 isActive
                   ? "bg-warm-500 text-white shadow-warm"
@@ -93,17 +103,28 @@ export default function Messenger() {
         })}
       </div>
 
-      {/* 内容区 */}
       <div className="bg-white rounded-3xl shadow-soft p-6 min-h-[400px]">
         {activeTab === "voice" && (
           <div className="py-8">
-            <VoiceRecorder onSend={handleVoiceSend} disabled={isBusy} />
+            <VoiceRecorder
+              onSend={handleVoiceSend}
+              disabled={isBusy}
+              draft={voiceDraft}
+              onDraftChange={setVoiceDraft}
+            />
           </div>
         )}
 
         {activeTab === "drawing" && (
           <div className="py-4">
-            <DrawingCanvas onSend={handleDrawingSend} disabled={isBusy} />
+            <DrawingCanvas
+              onSend={handleDrawingSend}
+              disabled={isBusy}
+              savedDataUrl={drawingDataUrl}
+              savedColor={drawingColor}
+              onDataChange={setDrawingDataUrl}
+              onColorChange={setDrawingColor}
+            />
           </div>
         )}
 
@@ -154,7 +175,6 @@ export default function Messenger() {
         )}
       </div>
 
-      {/* 提示 */}
       <div className="mt-6 text-center">
         <p className="text-sm text-gray-400 flex items-center justify-center gap-1">
           <span>💡</span>
